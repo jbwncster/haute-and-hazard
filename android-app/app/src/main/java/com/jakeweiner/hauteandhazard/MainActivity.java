@@ -1,12 +1,16 @@
 package com.jakeweiner.hauteandhazard;
 
 import android.app.Activity;
+import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 public final class MainActivity extends Activity {
     private WebView gameView;
@@ -36,17 +40,22 @@ public final class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         gameView.setWebViewClient(new WebViewClient());
         gameView.setWebChromeClient(new WebChromeClient());
-        setContentView(gameView);
-        gameView.loadUrl("file:///android_asset/www/index.html");
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (gameView != null && gameView.canGoBack()) {
-            gameView.goBack();
-        } else {
-            super.onBackPressed();
+        FrameLayout container = new FrameLayout(this);
+        container.setBackgroundColor(0xFF0C0811);
+        container.addView(gameView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (Build.VERSION.SDK_INT >= 35) {
+            container.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets safe = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return WindowInsets.CONSUMED;
+            });
         }
+        // The game is a single offline page. Let Android handle Back and its system animation.
+        setContentView(container);
+        container.requestApplyInsets();
+        gameView.loadUrl("file:///android_asset/www/index.html");
     }
 
     @Override
