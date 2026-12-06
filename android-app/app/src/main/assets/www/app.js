@@ -241,10 +241,10 @@
     return Math.max(0,score);
   }
 
-  function resolveStage(){
-    if(state.phase!=="stage") return;
+  function resolveStage(afterBattle=false){
+    if(state.phase!=="stage" && !(afterBattle && state.phase==="battleChoice")) return;
     const stage=currentStage();
-    if(state.revealedAppeal>=stage.target){
+    if(!afterBattle && state.revealedAppeal>=stage.target){
       state.grossSP+=stage.reward; state.stageWinner="player";
       addLog(`<strong>SLAY!</strong> You claim ${esc(stage.name)} for +${stage.reward} Gross SP.`,"good");
       announce("SLAY!","var(--pink)"); tone(980,.2,"triangle"); advanceStage();
@@ -306,8 +306,8 @@
   }
 
   function finishBattle(){
-    state.stageRound=Math.min(4,state.stageRound+1);
-    state.phase="cleanup"; saveState(); render();
+    // A battle replaces the player’s Slay attempt, not the House check.
+    resolveStage(true);
   }
 
   function resolveBattleChoice(choice){
