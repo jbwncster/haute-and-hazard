@@ -1,0 +1,6 @@
+# Copy this to signing.properties and fill in values from the private signing key kit.
+# Keep signing.properties and the private keystore out of version control.
+storeFile=haute-hazard-upload-key.jks
+storePassword=REPLACE_ME
+keyAlias=haute-hazard
+keyPassword=REPLACE_ME

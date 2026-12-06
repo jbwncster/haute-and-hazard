@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.jakeweiner.hauteandhazard'
+    compileSdk 37
+
+    defaultConfig {
+        applicationId 'com.jakeweiner.hauteandhazard'
+        minSdk 26
+        targetSdk 37
+        versionCode 1
+        versionName '0.2.0'
+    }
+
+    flavorDimensions += 'store'
+    productFlavors {
+        googlePlay {
+            dimension 'store'
+            versionCode 1
+            versionName '0.2.0-googleplay'
+        }
+        aptoide {
+            dimension 'store'
+            versionCode 2
+            versionName '0.2.0-aptoide'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    def signingProperties = new Properties()
+    def signingPropertiesFile = rootProject.file('signing.properties')
+    if (signingPropertiesFile.exists()) {
+        signingProperties.load(new FileInputStream(signingPropertiesFile))
+    }
+
+    signingConfigs {
+        release {
+            if (signingPropertiesFile.exists()) {
+                storeFile rootProject.file(signingProperties['storeFile'])
+                storePassword signingProperties['storePassword']
+                keyAlias signingProperties['keyAlias']
+                keyPassword signingProperties['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (signingPropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-# Haute & Hazard — Digital Playtest v0.1
+# Haute & Hazard — Digital Playtest v0.2
 
 A standalone browser-based vertical slice for experimenting with a digital version of **Haute & Hazard**.
 
@@ -23,7 +23,7 @@ It does **not** copy another game's art, interface, cards, text, or assets.
 - five-card Wardrobe Rack and Archive-delay purchases;
 - Solo Circuit House Base Appeal and the 18-card Automa;
 - four-round Stage timer;
-- simplified digital Dragdagulan†;
+- simplified digital Dragdagulan† with the solo Penalty supply, battle outcomes, player choice, and Final Judging deductions;
 - local browser save/resume.
 
 ## Digital-only run structure
@@ -32,7 +32,7 @@ The default digital run is five random Stages for a faster videogame-style playt
 
 ## Current automation limits
 
-The app fully automates the core resource/Look/Stage loop, but it does not yet implement every unique v7.9 card ability, Queen ability, Personality, Judge's Favor, Brand Ovation, or advanced Stage exception. Those texts remain visible so the app can grow toward full rules coverage without inventing replacements.
+The app automates the core resource/Look/Stage loop and solo Dragdagulan† Penalty accounting. It does not yet implement every unique v7.9 card ability, Queen ability, Personality, Judge's Favor, Brand Ovation, or advanced Stage exception. Those texts remain visible so the app can grow toward full rules coverage without inventing replacements.
 
 ## Run locally
 
@@ -56,3 +56,5 @@ http://localhost:8080/digital-playtest/
 - `styles.css` — original visual system
 - `app.js` — game state + interaction loop
 - `data.js` — generated snapshot of canonical v7.9 data
+
+**Penalty automation scope:** Solo battles award Wardrobe Malfunction and The Chop. The five Extermination cards are tracked in the supply, but this playtest does not automate Extermination awards.
