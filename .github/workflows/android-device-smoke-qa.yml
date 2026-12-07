@@ -1,0 +1,25 @@
+name: Android device smoke (isolated QA)
+on:
+  push:
+    branches: [qa/android-smoke-20261207]
+    paths: [".github/workflows/android-device-smoke-qa.yml", "scripts/android-device-smoke-qa.*"]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    name: Android API ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 37]
+    env:
+      DEVICE_API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and test both debug APKs
+        shell: bash
+        run: bash scripts/android-device-smoke-qa.sh
