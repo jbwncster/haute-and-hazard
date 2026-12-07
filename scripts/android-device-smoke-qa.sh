@@ -2,10 +2,23 @@
 set -euo pipefail
 export JAVA_HOME="$JAVA_HOME_21_X64"
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+toolbin="$ANDROID_HOME/cmdline-tools/latest/bin"
+if [ ! -x "$toolbin/sdkmanager" ]; then
+  sdktool=$(find -L "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -1 || true)
+  if [ -z "$sdktool" ]; then
+    zip="$RUNNER_TEMP/android-cli.zip"
+    curl -fsSL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip -o "$zip"
+    echo "004febf4fc1c08a429c3a8bb9811ce5b48c69652  $zip" | sha1sum -c
+    unzip -q "$zip" -d "$RUNNER_TEMP/hh-sdk-cli"
+    sdktool="$RUNNER_TEMP/hh-sdk-cli/cmdline-tools/bin/sdkmanager"
+  fi
+  toolbin=$(dirname "$sdktool")
+fi
+export PATH="$toolbin:$PATH"
 test -c /dev/kvm
 sudo chmod a+rw /dev/kvm
 test -r /dev/kvm -a -w /dev/kvm
-sdk_list=$(sdkmanager --list)
+sdk_list=$(sdkmanager --sdk_root="$ANDROID_HOME" --list)
 pick() {
   local a="$1" b="$2"
   if grep -Fq "$a " <<< "$sdk_list"; then echo "$a"; else echo "$b"; fi
@@ -17,8 +30,8 @@ else
   image="system-images;android-34;default;x86_64"
 fi
 printf 'Platform: %s; emulator image: %s\n' "$platform" "$image"
-yes | sdkmanager --licenses >/dev/null || test "${PIPESTATUS[1]}" = 0
-sdkmanager --install "$platform" "$image" "emulator" "platform-tools" "build-tools;35.0.0"
+yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null || test "${PIPESTATUS[1]}" = 0
+sdkmanager --sdk_root="$ANDROID_HOME" --install "$platform" "$image" "emulator" "platform-tools" "build-tools;35.0.0"
 emulator -accel-check
 node --version
 root=$PWD
