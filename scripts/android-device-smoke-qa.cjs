@@ -66,6 +66,9 @@ const bootTimeout = setTimeout(() => { console.error('WebView test timed out'); 
       assert.deepEqual(await readSave(),expected.saved);
       assert.equal(await phase(),expected.phase); assert.equal(await rounds(),expected.round);
       assert.equal(await queen(),expected.queen);
+      console.log('Stored queen, round and phase survived force-stop.');
+      // Accept the confirmation in the harness; native modal presentation differs by WebView.
+      await ev('window.confirm = () => true; true');
       await tap('#newRunBtn');
       await until("document.querySelectorAll('.queen-choice').length === 12");
       assert.equal(await readSave(),null);
