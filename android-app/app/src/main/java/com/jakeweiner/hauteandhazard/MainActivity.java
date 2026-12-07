@@ -1,12 +1,15 @@
 package com.jakeweiner.hauteandhazard;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -28,7 +31,8 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccess(false);
+        settings.setBlockNetworkLoads(true);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
         settings.setAllowUniversalAccessFromFileURLs(false);
@@ -38,7 +42,15 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
-        gameView.setWebViewClient(new WebViewClient());
+        // The bridge is only available to the bundled, offline game. No other page may load.
+        gameView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true;
+            }
+        });
+        gameView.addJavascriptInterface(
+                new GameSave(getSharedPreferences("offline_game", MODE_PRIVATE)), "HHNativeSave");
         gameView.setWebChromeClient(new WebChromeClient());
         FrameLayout container = new FrameLayout(this);
         container.setBackgroundColor(0xFF0C0811);
@@ -58,9 +70,35 @@ public final class MainActivity extends Activity {
         gameView.loadUrl("file:///android_asset/www/index.html");
     }
 
+    public static final class GameSave {
+        private static final String KEY = "solo_run";
+        private final SharedPreferences storage;
+
+        GameSave(SharedPreferences storage) {
+            this.storage = storage;
+        }
+
+        @JavascriptInterface
+        public String read() {
+            return storage.getString(KEY, null);
+        }
+
+        @JavascriptInterface
+        public boolean write(String json) {
+            return json != null && json.length() <= 1_048_576
+                    && storage.edit().putString(KEY, json).commit();
+        }
+
+        @JavascriptInterface
+        public boolean clear() {
+            return storage.edit().remove(KEY).commit();
+        }
+    }
+
     @Override
     protected void onDestroy() {
         if (gameView != null) {
+            gameView.removeJavascriptInterface("HHNativeSave");
             gameView.destroy();
             gameView = null;
         }
