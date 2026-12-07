@@ -12,7 +12,7 @@
     headliner:{label:"Headliner",appeal:1,ls:0},
     legend:{label:"Legend",appeal:2,ls:1}
   };
-  const PHASES = ["transformation","reveal","shopping","stage","cleanup"];
+  const PHASES = ["transformation","reveal","shopping","stage","battleChoice","cleanup"];
   let soundOn = true;
   let state = null;
 
@@ -80,12 +80,13 @@
     const houseQueen=housePool[Math.floor(Math.random()*housePool.length)];
     const stages=shuffle(DATA.stages).slice(0,runLength);
     state={
-      version:"digital-v0.1",queen,houseQueen,difficulty,runLength,
+      version:"digital-v0.2",queen,houseQueen,difficulty,runLength,
       grossSP:0,houseSP:0,tips:0,tempAppeal:0,revealedAppeal:0,baseAppeal:0,multiplier:1,
       phase:"transformation",deck:buildStarterDeck(),archive:[],hand:[],played:[],
       masters:{Face:null,Wig:null,Body:null,Shoes:null,Accessory:null},newestMasterSlot:null,
       wardrobeDeck:buildWardrobeDeck(),rack:[null,null,null,null,null],
       stages,stageIndex:0,stageRound:1,stageWinner:null,
+      penaltySupply:{malfunction:5,chop:10,extermination:5},playerPenalties:[],housePenalties:[],
       automaDeck:shuffle(DATA.automa),automaDiscard:[],currentAutoma:null,houseWardrobe:[],
       purchasesThisTurn:0,maxPurchases:99,firstPurchaseSurcharge:0,appealPenalty:0,
       removedByAutoma:null,log:[],lastBattle:null,startedAt:Date.now()
@@ -240,10 +241,10 @@
     return Math.max(0,score);
   }
 
-  function resolveStage(){
-    if(state.phase!=="stage") return;
+  function resolveStage(afterBattle=false){
+    if(state.phase!=="stage" && !(afterBattle && state.phase==="battleChoice")) return;
     const stage=currentStage();
-    if(state.revealedAppeal>=stage.target){
+    if(!afterBattle && state.revealedAppeal>=stage.target){
       state.grossSP+=stage.reward; state.stageWinner="player";
       addLog(`<strong>SLAY!</strong> You claim ${esc(stage.name)} for +${stage.reward} Gross SP.`,"good");
       announce("SLAY!","var(--pink)"); tone(980,.2,"triangle"); advanceStage();
@@ -291,25 +292,59 @@
     return drawn;
   }
 
+  function takePenalty(owner,type){
+    if(!state.penaltySupply) state.penaltySupply={malfunction:5,chop:10,extermination:5};
+    const list=owner==="player"?state.playerPenalties:state.housePenalties;
+    if(!list) return false;
+    if(type==="malfunction" && state.penaltySupply.malfunction>0){
+      state.penaltySupply.malfunction--;list.push({name:"Wardrobe Malfunction",sp:-1});return true;
+    }
+    if(type==="chop" && state.penaltySupply.chop>0){
+      state.penaltySupply.chop--;list.push({name:"The Chop",sp:-1});return true;
+    }
+    return false;
+  }
+
+  function finishBattle(){
+    // A battle replaces the player’s Slay attempt, not the House check.
+    resolveStage(true);
+  }
+
+  function resolveBattleChoice(choice){
+    if(state.phase!=="battleChoice") return;
+    if(choice==="steal"){
+      if(state.houseSP>0){state.houseSP--;state.grossSP++;addLog("You steal 1 Gross SP from the House Queen.","good");}
+      else if(takePenalty("house","malfunction")) addLog("The House Queen receives Wardrobe Malfunction (−1 Final SP).","bad");
+      else addLog("Penalty supply is empty; no Wardrobe Malfunction is available.","bad");
+    }else{
+      if(takePenalty("house","malfunction")) addLog("The House Queen receives Wardrobe Malfunction (−1 Final SP).","bad");
+      else if(state.houseSP>0){state.houseSP--;state.grossSP++;addLog("Wardrobe Malfunction is out of supply; you steal 1 Gross SP instead.","good");}
+      else addLog("No Wardrobe Malfunction remains in supply.","bad");
+    }
+    finishBattle();
+  }
+
   function dragdagulan(){
     if(state.phase!=="stage") return;
     const pc=takeBattleCards(3), hc=takeAutomaBattle(3);
     const ps=pc.reduce((s,c)=>s+c.ls,0), hs=Math.max(0,hc.reduce((s,c)=>s+c.ls,0)+DIFFICULTY[state.difficulty].ls);
     state.lastBattle={pc,hc,ps,hs};
     if(ps>hs){
-      if(state.houseSP>0){state.houseSP--;state.grossSP++;}
-      addLog(`Dragdagulan†: You win ${ps}–${hs}. ${state.houseSP>=0?"House pressure breaks.":""}`,"good");
+      addLog(`Dragdagulan†: You win ${ps}–${hs}. Choose your reward.`,"good");
       announce(`LIP SYNC WIN ${ps}–${hs}`,"var(--pink)");
+      state.phase="battleChoice"; saveState(); render(); return;
     }else if(hs>ps){
-      if(state.grossSP>0){state.grossSP--;state.houseSP++;}
+      if(state.grossSP>0){state.grossSP--;state.houseSP++;addLog("The House Queen steals 1 Gross SP.","bad");}
+      else if(takePenalty("player","malfunction")) addLog("You receive Wardrobe Malfunction (−1 Final SP).","bad");
+      else addLog("The House wins; player has no Gross SP and no Wardrobe Malfunction remains.","bad");
       addLog(`Dragdagulan†: House wins ${hs}–${ps}.`,"bad");
       announce(`HOUSE WINS ${hs}–${ps}`,"var(--gold)");
     }else{
-      addLog(`Dragdagulan† tie at ${ps}.`);
+      const playerGot=takePenalty("player","chop"), houseGot=takePenalty("house","chop");
+      addLog(`Dragdagulan† tie at ${ps}. ${playerGot?"You receive The Chop (−1 Final SP).":"The Chop supply is empty for you."} ${houseGot?"House receives The Chop (−1 Final SP).":"The Chop supply is empty for the House."}`,"bad");
       announce("DOUBLE CHOP","var(--danger)");
     }
-    state.stageRound=Math.min(4,state.stageRound+1);
-    state.phase="cleanup"; saveState(); render();
+    finishBattle();
   }
 
   function advanceStage(){
@@ -329,6 +364,9 @@
     saveState(); render();
   }
 
+  function penaltyValue(cards){ return (cards||[]).reduce((sum,c)=>sum+Math.abs(Number(c.sp||0)),0); }
+  function finalScore(gross,cards){ return gross-penaltyValue(cards); }
+
   function finishRun(){
     state.phase="finished";
     renderEndModal();
@@ -336,10 +374,11 @@
   }
 
   function renderEndModal(){
-    const won=state.grossSP>state.houseSP, tied=state.grossSP===state.houseSP;
+    const playerFinal=finalScore(state.grossSP,state.playerPenalties), houseFinal=finalScore(state.houseSP,state.housePenalties);
+    const won=playerFinal>houseFinal, tied=playerFinal===houseFinal;
     $("#endModal").classList.remove("hidden");
     $("#endTitle").textContent=tied?"Double crowning?":won?"You own the night.":"The House takes the crown.";
-    $("#endSummary").innerHTML=`<div class="end-score"><div><span>Your SP</span><strong style="color:var(--pink)">${state.grossSP}</strong></div><div><span>House SP</span><strong style="color:var(--gold)">${state.houseSP}</strong></div></div><p>${state.stages.length} Stages completed with ${esc(state.queen.name)} against ${esc(state.houseQueen.name)}.</p>`;
+    $("#endSummary").innerHTML=`<div class="end-score"><div><span>Your Final SP</span><strong style="color:var(--pink)">${playerFinal}</strong><small>${state.grossSP} Gross − ${penaltyValue(state.playerPenalties)} penalties</small></div><div><span>House Final SP</span><strong style="color:var(--gold)">${houseFinal}</strong><small>${state.houseSP} Gross − ${penaltyValue(state.housePenalties)} penalties</small></div></div><p>${state.stages.length} Stages completed with ${esc(state.queen.name)} against ${esc(state.houseQueen.name)}.</p><p>Penalty supply remaining: ${state.penaltySupply.malfunction} Wardrobe Malfunctions, ${state.penaltySupply.chop} Chops, ${state.penaltySupply.extermination} Exterminations.</p>`;
   }
 
   function cardHTML(card,context){
@@ -381,8 +420,13 @@
   function renderGameShell(){
     if(!$(".game-grid")){
       const tpl=$("#gameTemplate").content.cloneNode(true); $("#app").replaceChildren(tpl);
-      $("#saveBtn").addEventListener("click",()=>{saveState();announce("RUN SAVED","var(--gold)")});
-      $("#resetSaveBtn").addEventListener("click",()=>{localStorage.removeItem("hhDigitalSave");announce("SAVE CLEARED","var(--danger)")});
+      $("#saveBtn").addEventListener("click",()=>{
+        const saved=saveState();
+        announce(saved?"RUN SAVED":"SAVE FAILED",saved?"var(--gold)":"var(--danger)");
+      });
+      $("#resetSaveBtn").addEventListener("click",()=>{
+        announce(clearSavedState()?"SAVE CLEARED":"COULD NOT CLEAR SAVE","var(--danger)");
+      });
     }
   }
 
@@ -393,7 +437,8 @@
     const q=state.queen, stage=currentStage(), auto=state.currentAutoma;
     if(!stage){ return; }
     $("#queenIdentity").innerHTML=`<div class="queen-id-card" style="--queen-accent:${accent(q.tenet)}"><small>${esc(q.tenet)} • ${esc(q.brand)}</small><strong>${esc(q.name)}</strong><p><b>${esc(q.abilityName)}</b><br>${esc(q.ability)}</p></div>`;
-    $("#playerSP").textContent=state.grossSP; $("#houseSP").textContent=state.houseSP; $("#tips").textContent=state.tips; $("#appeal").textContent=state.revealedAppeal||state.tempAppeal; $("#round").textContent=`${state.stageRound}/4`;
+    $("#playerSP").textContent=state.grossSP; $("#houseSP").textContent=state.houseSP; $("#tips").textContent=state.tips;
+    $("#penaltyTracker").innerHTML=`<span>YOUR PENALTIES <b>${penaltyValue(state.playerPenalties)}</b></span><span>HOUSE PENALTIES <b>${penaltyValue(state.housePenalties)}</b></span><small>SUPPLY ${state.penaltySupply.malfunction+state.penaltySupply.chop+state.penaltySupply.extermination}/20</small>`; $("#appeal").textContent=state.revealedAppeal||state.tempAppeal; $("#round").textContent=`${state.stageRound}/4`;
 
     $("#phaseTrack").innerHTML=PHASES.map((p,i)=>`<div class="phase-pill ${p===state.phase?"active":PHASES.indexOf(state.phase)>i?"done":""}">${i+1}. ${p}</div>`).join("");
     $("#stagePips").innerHTML=state.stages.map((s,i)=>`<i class="${i<state.stageIndex?"done":i===state.stageIndex?"current":""}"></i>`).join("");
@@ -427,31 +472,54 @@
       const canSlay=state.revealedAppeal>=stage.target;
       controls=`<button class="${canSlay?"main":"gold"}" id="phaseMain">${canSlay?"Slay the Stage":"Pass → House Check"}</button><button id="battleBtn">Dragdagulan†</button>`;
     }
+    if(state.phase==="battleChoice") controls=`<p class="choice-prompt">Choose your Lip Sync reward:</p><button class="main" id="stealRewardBtn">Steal 1 Gross SP</button><button class="gold" id="malfunctionRewardBtn">Give House Wardrobe Malfunction</button>`;
     if(state.phase==="cleanup") controls=`<button class="main" id="phaseMain">Cleanup → Next Round</button>`;
     $("#phaseControls").innerHTML=controls;
     if($("#phaseMain")) $("#phaseMain").addEventListener("click",()=>({
       transformation:endTransformation,reveal:revealLook,shopping:finishShopping,stage:resolveStage,cleanup:cleanup
     }[state.phase]()));
     if($("#battleBtn")) $("#battleBtn").addEventListener("click",dragdagulan);
+    if($("#stealRewardBtn")) $("#stealRewardBtn").addEventListener("click",()=>resolveBattleChoice("steal"));
+    if($("#malfunctionRewardBtn")) $("#malfunctionRewardBtn").addEventListener("click",()=>resolveBattleChoice("malfunction"));
 
     $("#gameLog").innerHTML=state.log.slice(-30).map(x=>`<div class="log-entry ${x.kind}">${x.text}</div>`).join("");
   }
 
   function saveState(){
-    if(!state) return;
-    try{localStorage.setItem("hhDigitalSave",JSON.stringify(state));}catch{}
+    if(!state) return false;
+    try{
+      const raw=JSON.stringify(state);
+      if(window.HHNativeSave) return window.HHNativeSave.write(raw)===true;
+      localStorage.setItem("hhDigitalSave",raw);
+      return true;
+    }catch{return false;}
+  }
+  function clearSavedState(){
+    try{
+      localStorage.removeItem("hhDigitalSave");
+      return !window.HHNativeSave || window.HHNativeSave.clear()===true;
+    }catch{return false;}
   }
   function loadState(){
     try{
-      const raw=localStorage.getItem("hhDigitalSave"); if(!raw) return false;
+      const native=window.HHNativeSave;
+      const nativeRaw=native ? native.read() : null;
+      const raw=nativeRaw ?? localStorage.getItem("hhDigitalSave");
+      if(!raw) return false;
       state=JSON.parse(raw);
-      if(state?.queen && state.stageIndex>=state.stages.length) state.phase="finished";
-      return !!state?.queen;
+      if(!state?.queen) return false;
+      state.penaltySupply??={malfunction:5,chop:10,extermination:5};
+      state.playerPenalties??=[];
+      state.housePenalties??=[];
+      if(state.stageIndex>=state.stages.length) state.phase="finished";
+      if(native && !nativeRaw) saveState(); // Keep saves created by earlier WebView builds.
+      return true;
     }catch{return false;}
   }
   function newRun(){
     if(state && !confirm("Start a new run? Your current unsaved progress on screen will be replaced.")) return;
-    state=null; localStorage.removeItem("hhDigitalSave"); $("#endModal").classList.add("hidden"); renderSetup();
+    if(!clearSavedState()){ announce("COULD NOT CLEAR SAVE","var(--danger)"); return; }
+    state=null; $("#endModal").classList.add("hidden"); renderSetup();
   }
 
   $("#soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",soundOn);e.currentTarget.textContent=soundOn?"♪ Sound":"Sound Off";});
