@@ -420,8 +420,13 @@
   function renderGameShell(){
     if(!$(".game-grid")){
       const tpl=$("#gameTemplate").content.cloneNode(true); $("#app").replaceChildren(tpl);
-      $("#saveBtn").addEventListener("click",()=>{saveState();announce("RUN SAVED","var(--gold)")});
-      $("#resetSaveBtn").addEventListener("click",()=>{localStorage.removeItem("hhDigitalSave");announce("SAVE CLEARED","var(--danger)")});
+      $("#saveBtn").addEventListener("click",()=>{
+        const saved=saveState();
+        announce(saved?"RUN SAVED":"SAVE FAILED",saved?"var(--gold)":"var(--danger)");
+      });
+      $("#resetSaveBtn").addEventListener("click",()=>{
+        announce(clearSavedState()?"SAVE CLEARED":"COULD NOT CLEAR SAVE","var(--danger)");
+      });
     }
   }
 
@@ -481,24 +486,40 @@
   }
 
   function saveState(){
-    if(!state) return;
-    try{localStorage.setItem("hhDigitalSave",JSON.stringify(state));}catch{}
+    if(!state) return false;
+    try{
+      const raw=JSON.stringify(state);
+      if(window.HHNativeSave) return window.HHNativeSave.write(raw)===true;
+      localStorage.setItem("hhDigitalSave",raw);
+      return true;
+    }catch{return false;}
+  }
+  function clearSavedState(){
+    try{
+      localStorage.removeItem("hhDigitalSave");
+      return !window.HHNativeSave || window.HHNativeSave.clear()===true;
+    }catch{return false;}
   }
   function loadState(){
     try{
-      const raw=localStorage.getItem("hhDigitalSave"); if(!raw) return false;
+      const native=window.HHNativeSave;
+      const nativeRaw=native ? native.read() : null;
+      const raw=nativeRaw ?? localStorage.getItem("hhDigitalSave");
+      if(!raw) return false;
       state=JSON.parse(raw);
       if(!state?.queen) return false;
       state.penaltySupply??={malfunction:5,chop:10,extermination:5};
       state.playerPenalties??=[];
       state.housePenalties??=[];
       if(state.stageIndex>=state.stages.length) state.phase="finished";
+      if(native && !nativeRaw) saveState(); // Keep saves created by earlier WebView builds.
       return true;
     }catch{return false;}
   }
   function newRun(){
     if(state && !confirm("Start a new run? Your current unsaved progress on screen will be replaced.")) return;
-    state=null; localStorage.removeItem("hhDigitalSave"); $("#endModal").classList.add("hidden"); renderSetup();
+    if(!clearSavedState()){ announce("COULD NOT CLEAR SAVE","var(--danger)"); return; }
+    state=null; $("#endModal").classList.add("hidden"); renderSetup();
   }
 
   $("#soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",soundOn);e.currentTarget.textContent=soundOn?"♪ Sound":"Sound Off";});

@@ -34,7 +34,7 @@ const bootTimeout = setTimeout(() => { console.error('WebView test timed out'); 
     for (let i=0; i<35; i++) { const v = await ev(expr); if (v) return v; await sleep(250); }
     throw new Error('Timed out waiting for ' + expr);
   };
-  const readSave = () => ev("JSON.parse(localStorage.getItem('hhDigitalSave'))");
+  const readSave = () => ev("JSON.parse(window.HHNativeSave.read())");
   const phase = () => ev("document.querySelector('#phaseMain')?.textContent.trim()");
   const rounds = () => ev("document.querySelector('#round')?.textContent.trim()");
   const queen = () => ev("document.querySelector('#queenIdentity strong')?.textContent.trim()");
@@ -57,7 +57,7 @@ const bootTimeout = setTimeout(() => { console.error('WebView test timed out'); 
       await until("document.querySelector('#phaseMain')?.textContent.includes('Reveal the Look')");
       assert.equal((await readSave()).phase,'transformation', 'Reveal is not auto-saved');
       await tap('#saveBtn');
-      await until("JSON.parse(localStorage.getItem('hhDigitalSave'))?.phase === 'reveal'");
+      await until("JSON.parse(window.HHNativeSave.read())?.phase === 'reveal'");
       const saved=await readSave();
       assert.equal(saved.phase,'reveal'); assert.equal(saved.stageRound,1); assert(saved.queen?.id);
       fs.writeFileSync(record,JSON.stringify({saved, phase:await phase(), round:await rounds(), queen:await queen()}));

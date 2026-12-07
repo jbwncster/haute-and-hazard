@@ -71,3 +71,17 @@ assert.equal(game.finalScore(state.grossSP, state.playerPenalties), -3);
 assert(game.loadState());
 assert.equal(game.state.phase, 'finished');
 console.log('Solo Circuit: battle rewards, House checks, Stage timeout, and finished save passed.');
+
+// Native uses a separate store. Preserve old browser-format saves on upgrade.
+let nativeSave = null;
+sandbox.window.HHNativeSave = {
+  read: () => nativeSave,
+  write: value => { nativeSave = value; return true; },
+  clear: () => { nativeSave = null; return true; },
+};
+assert(game.loadState());
+assert.equal(JSON.parse(nativeSave).phase, 'finished');
+storage.delete('hhDigitalSave');
+assert(game.loadState());
+assert.equal(game.state.phase, 'finished');
+console.log('Solo Circuit: native save migration and reload passed.');
