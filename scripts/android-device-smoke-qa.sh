@@ -39,8 +39,10 @@ root=$PWD
 nodebin=$(find "$AGENT_TOOLSDIRECTORY/node" -path '*/x64/bin/node' -type f | sort -V | tail -1)
 test -x "$nodebin"
 adb start-server
-echo no | avdmanager create avd -n hh-smoke -k "$image" --force
-printf '\nhw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=320\n' >> "$HOME/.android/avd/hh-smoke.avd/config.ini"
+export ANDROID_AVD_HOME="$RUNNER_TEMP/hh-avd"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd -n hh-smoke -k "$image" -p "$ANDROID_AVD_HOME/hh-smoke.avd" --force
+printf '\nhw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=320\n' >> "$ANDROID_AVD_HOME/hh-smoke.avd/config.ini"
 emulator -avd hh-smoke -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 4096 -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/hh-emu.log" 2>&1 &
 pid=$!
 cleanup(){

@@ -55,11 +55,11 @@ const bootTimeout = setTimeout(() => { console.error('WebView test timed out'); 
       await until("document.querySelector('#phaseMain')?.textContent.includes('End Transformation')");
       await tap('#phaseMain');
       await until("document.querySelector('#phaseMain')?.textContent.includes('Reveal the Look')");
-      await tap('#phaseMain');
-      await until("document.querySelector('#phaseMain')?.textContent.includes('Finish Shopping')");
+      assert.equal((await readSave()).phase,'transformation', 'Reveal is not auto-saved');
       await tap('#saveBtn');
+      await until("JSON.parse(localStorage.getItem('hhDigitalSave'))?.phase === 'reveal'");
       const saved=await readSave();
-      assert.equal(saved.phase,'shopping'); assert.equal(saved.stageRound,1); assert(saved.queen?.id);
+      assert.equal(saved.phase,'reveal'); assert.equal(saved.stageRound,1); assert(saved.queen?.id);
       fs.writeFileSync(record,JSON.stringify({saved, phase:await phase(), round:await rounds(), queen:await queen()}));
     } else if (mode === 'verify') {
       const expected=JSON.parse(fs.readFileSync(record,'utf8'));
